@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>映像帯域の見積もり</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <h1>映像帯域の見積もり</h1>
+  <p>非圧縮映像が転送路に収まるかを、理論値と仮定した効率から計算します。実機での性能を保証するものではありません。</p>
+</header>
+
+<p id="engine" class="engine" role="status">計算エンジンを読み込んでいます。この表示が消えないときは、ファイルを直接開かず、ローカルHTTPサーバーから開いてください。</p>
+
+<main>
+  <section class="pair" aria-labelledby="assess-title">
+    <h2 id="assess-title">帯域の判定</h2>
+    <form id="assess" novalidate autocomplete="off">
+      <fieldset>
+        <legend>映像</legend>
+        <div class="grid">
+          <div class="field">
+            <label for="width">幅 <small>px</small></label>
+            <input id="width" inputmode="numeric" value="1920" aria-describedby="width-error">
+            <p class="error" id="width-error"></p>
+          </div>
+          <div class="field">
+            <label for="height">高さ <small>px</small></label>
+            <input id="height" inputmode="numeric" value="1080" aria-describedby="height-error">
+            <p class="error" id="height-error"></p>
+          </div>
+          <div class="field">
+            <label for="fps">フレームレート <small>fps</small></label>
+            <input id="fps" value="60" aria-describedby="fps-hint fps-error">
+            <p class="hint" id="fps-hint">例：60、29.97、30000/1001</p>
+            <p class="error" id="fps-error"></p>
+          </div>
+          <div class="field">
+            <label for="streams">ストリーム数 <small>本</small></label>
+            <input id="streams" inputmode="numeric" value="1" aria-describedby="streams-error">
+            <p class="error" id="streams-error"></p>
+          </div>
+          <div class="field">
+            <label for="color">色形式</label>
+            <select id="color" aria-describedby="color-error">
+              <option value="1">RGB / 4:4:4</option>
+              <option value="2" selected>4:2:2</option>
+              <option value="3">4:2:0</option>
+            </select>
+            <p class="error" id="color-error"></p>
+          </div>
+          <div class="field">
+            <label for="depth">ビット数 <small>bit</small></label>
+            <select id="depth" aria-describedby="depth-error">
+              <option>8</option>
+              <option selected>10</option>
+              <option>12</option>
+              <option>16</option>
+            </select>
+            <p class="error" id="depth-error"></p>
+          </div>
+          <div class="field wide">
+            <label for="actual">実格納サイズ <small>B/frame・任意</small></label>
+            <input id="actual" inputmode="numeric" aria-describedby="actual-hint actual-error">
+            <p class="hint" id="actual-hint">パディングやストライドを含む1フレームのサイズ。空欄なら理想サイズを切り上げた最小バイト数で判定します。</p>
+            <p class="error" id="actual-error"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>伝送路</legend>
+        <div class="segments" id="kind" role="radiogroup" aria-label="伝送方式">
+          <label><input type="radio" name="kind" value="1" checked><span>PCIe</span></label>
+          <label><input type="radio" name="kind" value="2"><span>Ethernet</span></label>
+          <label><input type="radio" name="kind" value="3"><span>UART</span></label>
+        </div>
+        <p class="error" id="kind-error"></p>
+
+        <div class="grid" data-kind="1">
+          <div class="field">
+            <label for="generation">世代</label>
+            <select id="generation" aria-describedby="generation-error">
+              <option value="1">Gen1（2.5 GT/s）</option>
+              <option value="2" selected>Gen2（5 GT/s）</option>
+              <option value="3">Gen3（8 GT/s）</option>
+            </select>
+            <p class="error" id="generation-error"></p>
+          </div>
+          <div class="field">
+            <label for="lanes">レーン数</label>
+            <select id="lanes" aria-describedby="lanes-error">
+              <option value="1" selected>x1</option>
+              <option value="2">x2</option>
+              <option value="4">x4</option>
+              <option value="8">x8</option>
+              <option value="16">x16</option>
+            </select>
+            <p class="error" id="lanes-error"></p>
+          </div>
+        </div>
+
+        <div class="grid" data-kind="2" hidden>
+          <div class="field wide">
+            <label for="mac">MACデータレート <small>bit/s</small></label>
+            <input id="mac" inputmode="numeric" value="1000000000" list="mac-rates" aria-describedby="mac-hint mac-error">
+            <datalist id="mac-rates">
+              <option value="100000000">100 Mb/s</option>
+              <option value="1000000000">1 Gb/s</option>
+              <option value="2500000000">2.5 Gb/s</option>
+              <option value="10000000000">10 Gb/s</option>
+              <option value="25000000000">25 Gb/s</option>
+              <option value="100000000000">100 Gb/s</option>
+            </datalist>
+            <p class="hint" id="mac-hint">公称値を bit/s で入力します。1 Gb/s は 1000000000 です。</p>
+            <p class="error" id="mac-error"></p>
+          </div>
+        </div>
+
+        <div class="grid" data-kind="3" hidden>
+          <div class="field">
+            <label for="baud">ボーレート <small>baud</small></label>
+            <input id="baud" inputmode="numeric" value="115200" aria-describedby="baud-error">
+            <p class="error" id="baud-error"></p>
+          </div>
+          <div class="field">
+            <label for="parity">パリティ</label>
+            <select id="parity" aria-describedby="parity-error">
+              <option value="0">なし（N）</option>
+              <option value="1">偶数（E）</option>
+              <option value="2">奇数（O）</option>
+            </select>
+            <p class="error" id="parity-error"></p>
+          </div>
+          <div class="field">
+            <label for="stop">ストップビット</label>
+            <select id="stop" aria-describedby="stop-hint stop-error">
+              <option>1</option>
+              <option>2</option>
+            </select>
+            <p class="hint" id="stop-hint">データは8ビット固定です。</p>
+            <p class="error" id="stop-error"></p>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="field wide">
+            <label for="efficiency">効率（仮定） <small>%</small></label>
+            <input id="efficiency" inputmode="decimal" value="80" aria-describedby="efficiency-hint efficiency-error">
+            <p class="hint" id="efficiency-hint">ヘッダーや待ち時間を見込んだ割合。0.01% 単位、0.01〜100%。</p>
+            <p class="error" id="efficiency-error"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" disabled>計算する</button>
+        <button type="reset" class="quiet">初期値に戻す</button>
+      </div>
+    </form>
+    <div class="result" id="assess-result" role="region" aria-label="判定結果"></div>
+  </section>
+
+  <section class="pair" aria-labelledby="uart-title">
+    <h2 id="uart-title">UART の転送時間</h2>
+    <form id="uart" novalidate autocomplete="off">
+      <div class="grid">
+        <div class="field">
+          <label for="u-baud">ボーレート <small>baud</small></label>
+          <input id="u-baud" inputmode="numeric" value="9600" aria-describedby="u-baud-error">
+          <p class="error" id="u-baud-error"></p>
+        </div>
+        <div class="field">
+          <label for="u-count">データ量 <small>byte</small></label>
+          <input id="u-count" inputmode="numeric" value="100" aria-describedby="u-count-error">
+          <p class="error" id="u-count-error"></p>
+        </div>
+        <div class="field">
+          <label for="u-parity">パリティ</label>
+          <select id="u-parity" aria-describedby="u-parity-error">
+            <option value="0">なし（N）</option>
+            <option value="1">偶数（E）</option>
+            <option value="2">奇数（O）</option>
+          </select>
+          <p class="error" id="u-parity-error"></p>
+        </div>
+        <div class="field">
+          <label for="u-stop">ストップビット</label>
+          <select id="u-stop" aria-describedby="u-stop-hint u-stop-error">
+            <option>1</option>
+            <option>2</option>
+          </select>
+          <p class="hint" id="u-stop-hint">データは8ビット固定です。</p>
+          <p class="error" id="u-stop-error"></p>
+        </div>
+        <div class="field wide">
+          <label for="u-efficiency">効率（仮定） <small>%</small></label>
+          <input id="u-efficiency" inputmode="decimal" value="100" aria-describedby="u-efficiency-error">
+          <p class="error" id="u-efficiency-error"></p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" disabled>計算する</button>
+        <button type="reset" class="quiet">初期値に戻す</button>
+      </div>
+    </form>
+    <div class="result" id="uart-result" role="region" aria-label="転送時間の結果"></div>
+  </section>
+</main>
+
+<footer>
+  <p>計算はこのブラウザ内だけで行い、入力を外部へ送信・保存しません。単位は SI（1 MB = 1,000,000 B）で、MiB/s だけ 1 MiB = 1,048,576 B です。</p>
+  <p>参考：PCI-SIG FAQ（PCI Express 3.0）、Microchip Developer Help「UART frame」</p>
+</footer>
+</body>
+</html>
