@@ -26,6 +26,8 @@
 
 ## 画面を動かす
 
+CMake 3.16 は構成で宣言している最低版であり、3.16での動作実績ではありません。v0.1.0 タグの README には CMake 3.20 以降が必要な `ctest --test-dir` が残っているため、3.16〜3.19 を使う場合はこの main 版の CTest 手順を参照してください。
+
 必要なもの：Git、CMake 3.16 以上、Ninja、Node.js（24 で確認）、Emscripten **7.0.5**（版が違うと構成時に停止します）。
 
 1. Emscripten を用意します。入れていなければ、このリポジトリの外で
@@ -36,6 +38,15 @@
    cd emsdk
    ./emsdk install 7.0.5
    ./emsdk activate 7.0.5
+   ```
+
+   Windows PowerShell の場合：
+
+   ```powershell
+   git clone https://github.com/emscripten-core/emsdk.git
+   cd emsdk
+   .\emsdk.bat install 7.0.5
+   .\emsdk.bat activate 7.0.5
    ```
 
 2. emsdk の環境をいまのシェルに読み込みます。シェルを開き直したら、もう一度実行します。
@@ -77,7 +88,7 @@
 ```sh
 cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/native
-ctest --test-dir build/native --output-on-failure
+cmake -E chdir build/native ctest --output-on-failure
 ```
 
 Visual Studio などの生成器では `-G Ninja` を外し、ビルドに `--config Release`、ctest に `-C Release` を付けます
@@ -91,7 +102,7 @@ Visual Studio などの生成器では `-G Ninja` を外し、ビルドに `--co
 ```sh
 emcmake cmake -S . -B build/wasm-test -G Ninja -DCMAKE_BUILD_TYPE=Release "-DLBC_NATIVE_REPLAY=$PWD/build/native/lbc_abi_replay"
 cmake --build build/wasm-test
-ctest --test-dir build/wasm-test --output-on-failure
+cmake -E chdir build/wasm-test ctest --output-on-failure
 ```
 
 続けてブラウザでも試験できます。`node tools/serve.mjs build/wasm-test/site-test 8766` を起動し、
@@ -112,7 +123,7 @@ ctest --test-dir build/wasm-test --output-on-failure
 
 効率に入れる値は、ツールからは提案しません。ヘッダーや待ち時間を見込んで、使う人が決める仮定です。
 
-## 確認済みの範囲
+## 確認状況
 
 | 対象 | 状態 |
 |---|---|
@@ -121,6 +132,8 @@ ctest --test-dir build/wasm-test --output-on-failure
 | ネイティブとの照合（同じ39,769入力） | Node.js、ブラウザ（Chromium 系）のそれぞれで不一致 0 |
 | 画面操作（Chromium 系） | 50件 合格 |
 | Firefox、Safari、実機スマートフォン、スクリーンリーダー | 未確認 |
+| CMake 3.16 でのビルド・試験、新しい CTest 起動コマンド | 未確認（コマンド仕様のみ確認） |
+| Windows PowerShell での上記 emsdk 導入手順 | 未確認（公式手順のみ確認） |
 | Linux / macOS でのビルド | 未確認 |
 | 実際の PCIe・Ethernet・UART・USB 機器との比較 | 未測定（USB は計算も未対応） |
 | クラウドでの配信、CI | 未実施 |
