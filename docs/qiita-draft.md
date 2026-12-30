@@ -1,9 +1,9 @@
 <!--
 Qiita 記事の下書き（未公開）。公開前に行うこと：
-- 「公開時に記入」の2か所を実際のリンクに直す（リポジトリと記事の両方が公開されてから）
+- Qiita記事の公開前にGitHubへのリンクを確認する
 - リポジトリ内への相対リンクを、公開後の URL に直す
 - 図1の SVG を Qiita に貼れる形式にして載せ直す
-- ライセンスを決めて本文に書く
+- ライセンス：MIT（リポジトリのLICENSEを参照）
 - タグ案：C++, WebAssembly, 組み込み, PCIe, 映像
 -->
 
@@ -22,7 +22,7 @@ Qiita 記事の下書き（未公開）。公開前に行うこと：
 後半で C++ の計算をブラウザから呼ぶ構成を説明します。
 
 - 対象：組み込みや映像機器の開発者。C は読めるが、Web や WebAssembly は初めての人
-- ソースコード：（公開時に記入）
+- ソースコード：[link-budget-calculator](https://github.com/okakousuke/link-budget-calculator)（MIT License）
 - 数値の再現手順：[reproduction.md](reproduction.md)
 
 **扱うのは理論値と仮定からの計算だけです。実機では測っていません。**
@@ -228,4 +228,4 @@ node tools/serve.mjs build/wasm/site
 
 - [PCI-SIG FAQ（PCI Express 3.0）](https://pcisig.com/faq?field_category_value%5B%5D=pci_express_3.0)
 - [Microchip Online Docs：USART Frame Formats](https://onlinedocs.microchip.com/oxy/GUID-EC8D3BAB-0B5E-454F-AB6E-6A7C91C6F103-en-US-3/GUID-585072A2-2328-4EDD-B24F-E2E7672632B5.html)
-- リポジトリの README：（公開時に記入）
+- リポジトリの README：[README.md](https://github.com/okakousuke/link-budget-calculator#readme)

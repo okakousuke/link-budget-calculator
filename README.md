@@ -140,4 +140,4 @@ ctest --test-dir build/wasm-test --output-on-failure
 
 ## ライセンス
 
-未定です。決まるまで LICENSE ファイルはありません。
+MIT License ([LICENSE](LICENSE))。
